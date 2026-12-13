@@ -1,4 +1,4 @@
-package com.example.VulnScope.identity;
+package com.example.VulnScope.identity.controller;
 
 import java.time.Duration;
 import jakarta.servlet.http.HttpServletRequest;
@@ -14,6 +14,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import com.example.VulnScope.identity.AuthDtos;
+import com.example.VulnScope.identity.AuthenticatedUser;
+import com.example.VulnScope.identity.security.SessionAuthenticationFilter;
+import com.example.VulnScope.identity.service.AuthService;
 
 @RestController
 @RequestMapping("/api/v1/auth")

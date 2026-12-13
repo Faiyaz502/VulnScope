@@ -18,6 +18,18 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import com.example.VulnScope.identity.entity.AuditEvent;
+import com.example.VulnScope.identity.entity.AuthSession;
+import com.example.VulnScope.identity.entity.OrganizationMembership;
+import com.example.VulnScope.identity.entity.Organization;
+import com.example.VulnScope.identity.entity.PasswordResetToken;
+import com.example.VulnScope.identity.entity.UserAccount;
+import com.example.VulnScope.identity.repository.AuditEventRepository;
+import com.example.VulnScope.identity.repository.AuthSessionRepository;
+import com.example.VulnScope.identity.repository.MembershipRepository;
+import com.example.VulnScope.identity.repository.OrganizationRepository;
+import com.example.VulnScope.identity.repository.PasswordResetTokenRepository;
+import com.example.VulnScope.identity.repository.UserAccountRepository;
 import org.springframework.test.web.servlet.MvcResult;
 
 @SpringBootTest
@@ -128,6 +140,33 @@ class AuthIntegrationTest {
         PasswordResetToken token = resetTokens.findAll().get(0);
         // A raw token is never persisted, so the endpoint contract is tested separately from delivery integration.
         org.junit.jupiter.api.Assertions.assertTrue(token.isUsable(java.time.Instant.now()));
+    }
+
+    @Test
+    void invalidPasswordResetTokenIsRejectedWithoutChangingAuthentication() throws Exception {
+        Csrf token = csrf();
+        mockMvc.perform(post("/api/v1/auth/password-reset/confirm").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"invalid-token-value-that-is-long-enough-for-validation\",\"newPassword\":\"new-strong-password-123\"}")
+                .cookie(token.cookie()).header("X-XSRF-TOKEN", token.token()))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errorCode").value("INVALID_RESET_TOKEN"));
+    }
+
+    @Test
+    void mfaEnrollmentRequiresAuthenticatedSessionAndRejectsInvalidCode() throws Exception {
+        Csrf unauthenticated = csrf();
+        mockMvc.perform(post("/api/v1/auth/mfa/enroll").cookie(unauthenticated.cookie()).header("X-XSRF-TOKEN", unauthenticated.token()))
+            .andExpect(status().isForbidden());
+        Csrf registration = csrf();
+        MvcResult result = mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"mfa@example.com\",\"password\":\"strong-password-123\",\"displayName\":\"Mfa User\"}")
+                .cookie(registration.cookie()).header("X-XSRF-TOKEN", registration.token())).andExpect(status().isOk()).andReturn();
+        Csrf enroll = csrf();
+        mockMvc.perform(post("/api/v1/auth/mfa/enroll").cookie(result.getResponse().getCookie("vulnscope_session"), enroll.cookie()).header("X-XSRF-TOKEN", enroll.token()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.secret").isNotEmpty());
+        Csrf verify = csrf();
+        mockMvc.perform(post("/api/v1/auth/mfa/verify").contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"000000\"}")
+                .cookie(result.getResponse().getCookie("vulnscope_session"), verify.cookie()).header("X-XSRF-TOKEN", verify.token()))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errorCode").value("INVALID_MFA_CODE"));
     }
 
     private Csrf csrf() throws Exception {

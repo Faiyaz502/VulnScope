@@ -1,4 +1,4 @@
-package com.example.VulnScope.identity;
+package com.example.VulnScope.identity.entity;
 
 import java.time.Instant;
 import java.util.UUID;

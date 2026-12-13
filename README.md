@@ -15,6 +15,7 @@ VulnScope is a security-focused Spring Boot backend for managing authenticated u
 - Allow/exclude path scope definitions
 - Protection against private, loopback, link-local, and other restricted target addresses
 - Audit events for important identity and target actions
+- Tenant-scoped scan-job queueing with idempotency and cancellation
 - PostgreSQL database migrations managed by Flyway
 - Health and info endpoints through Spring Boot Actuator
 
@@ -95,9 +96,38 @@ All API routes are under `/api/v1`.
 | `GET` | `/api/v1/organizations` | Authenticated |
 | `GET` | `/api/v1/organizations/{organizationId}` | Authenticated and organization member |
 | `GET` | `/api/v1/targets` | Authenticated |
+| `GET` | `/api/v1/targets/{id}` | Authenticated and target owner |
 | `POST` | `/api/v1/targets` | Authenticated |
 | `POST` | `/api/v1/targets/{id}/verify` | Authenticated and target owner |
+| `POST` | `/api/v1/targets/{id}/disable` | Authenticated and target owner |
+| `GET` | `/api/v1/scan-jobs` | Authenticated |
+| `GET` | `/api/v1/scan-jobs/{id}` | Authenticated and job owner |
+| `POST` | `/api/v1/scan-jobs` | Authenticated; requires `Idempotency-Key` |
+| `POST` | `/api/v1/scan-jobs/{id}/cancel` | Authenticated and job owner |
+| `GET` | `/api/v1/targets/{targetId}/discovery-assets` | Authenticated and target owner |
+| `POST` | `/api/v1/targets/{targetId}/discovery-assets` | Authenticated; requires scannable target |
+| `POST` | `/api/v1/targets/{targetId}/crawl-runs` | Authenticated; bounded passive crawl |
+| `GET` | `/api/v1/targets/{targetId}/crawl-runs/{runId}` | Authenticated and crawl owner |
+| `GET` | `/api/v1/targets/{targetId}/crawl-runs/{runId}/events` | Authenticated; Server-Sent Events live progress stream |
+| `GET` | `/api/v1/targets/{targetId}/crawl-runs/{runId}/pages` | Authenticated and crawl owner |
+| `GET` | `/api/v1/targets/{targetId}/findings` | Authenticated and target owner |
+| `POST` | `/api/v1/targets/{targetId}/findings` | Authenticated and target owner |
+| `GET` | `/api/v1/targets/{targetId}/findings/report` | Authenticated and target owner; CSV |
+| `GET` | `/api/v1/organizations/{organizationId}/findings` | Authenticated organization member |
+| `GET` | `/api/v1/organizations/{organizationId}/findings/report` | Authenticated organization member; CSV |
+| `POST` | `/api/v1/organizations/{organizationId}/scheduled-reports` | Authenticated organization member |
+| `GET` | `/api/v1/organizations/{organizationId}/scheduled-reports` | Authenticated organization member |
+| `GET` | `/api/v1/organizations/{organizationId}/scheduled-reports/deliveries` | Authenticated organization member |
+| `POST` | `/api/v1/crawl-runs/{runId}/artifacts` | Authenticated; multipart screenshot or browser trace upload |
+| `GET` | `/api/v1/crawl-runs/{runId}/artifacts` | Authenticated; artifact metadata |
+| `GET` | `/api/v1/crawl-runs/{runId}/artifacts/{artifactId}` | Authenticated; artifact download |
+| `GET` | `/api/v1/test-definitions` | Authenticated |
+| `GET` | `/api/v1/test-definitions/{testId}/versions/{version}` | Authenticated |
 | `GET` | `/actuator/health` | Public |
+
+The built-in progress console is available at `/` when the backend serves static resources. It uses the crawl SSE endpoint and artifact upload API; authentication cookies are sent automatically by the browser.
+
+Open `http://localhost:8080/`, enter the configured admin credentials, and click **Login**. The admin account is created only when `VULNSCOPE_ADMIN_EMAIL` and `VULNSCOPE_ADMIN_PASSWORD` are set before startup; restart the application after setting them.
 
 ### Registration example
 
@@ -160,6 +190,12 @@ src/main/resources/
 └── db/migration/ Flyway database migrations
 ```
 
+## Development roadmap
+
+Development is tracked phase by phase in [DEVELOPMENT_PHASES.md](DEVELOPMENT_PHASES.md) and the authoritative parent-level implementation checklist. Phases 1–4 are complete; Phase 5 scan orchestration is in progress.
+
+For the rationale and history behind implementation decisions, see [IMPLEMENTATION_TRACE.md](IMPLEMENTATION_TRACE.md). For the responsibility of every backend class and service, see [CLASS_AND_SERVICE_REFERENCE.md](CLASS_AND_SERVICE_REFERENCE.md).
+
 ## Security notes
 
 - Raw session and password-reset tokens are not persisted; hashes are stored instead.
@@ -167,6 +203,7 @@ src/main/resources/
 - Login attempts are rate limited by client IP.
 - Organization and target access is checked server-side.
 - Target verification requires an explicit hostname confirmation.
+- Discovery assets are restricted to the verified target origin and configured path scope, with a per-target asset budget.
 - Do not expose database credentials or production secrets in source control.
 
 ## License

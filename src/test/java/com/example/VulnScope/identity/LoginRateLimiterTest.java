@@ -1,5 +1,7 @@
 package com.example.VulnScope.identity;
 
+import com.example.VulnScope.identity.service.LoginRateLimiter;
+
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 

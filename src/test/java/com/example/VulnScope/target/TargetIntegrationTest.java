@@ -13,6 +13,9 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.*;
+import com.example.VulnScope.scan.repository.ScanJobRepository;
+import com.example.VulnScope.target.repository.TargetRepository;
+import com.example.VulnScope.target.repository.TargetScopeRepository;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -22,8 +25,9 @@ class TargetIntegrationTest {
     @Autowired ObjectMapper objectMapper;
     @Autowired TargetRepository targets;
     @Autowired TargetScopeRepository scopes;
+    @Autowired ScanJobRepository scanJobs;
 
-    @BeforeEach void clean() { scopes.deleteAll(); targets.deleteAll(); }
+    @BeforeEach void clean() { scanJobs.deleteAll(); scopes.deleteAll(); targets.deleteAll(); }
 
     @Test
     void targetStartsPendingAndRequiresExplicitHostnameConfirmation() throws Exception {
@@ -83,6 +87,35 @@ class TargetIntegrationTest {
         mockMvc.perform(post("/api/v1/targets").contentType(MediaType.APPLICATION_JSON).content(body)
                 .cookie(first.session(), first.csrf().cookie()).header("X-XSRF-TOKEN", first.csrf().token())).andExpect(status().isOk());
         mockMvc.perform(get("/api/v1/targets").cookie(second.session())).andExpect(status().isOk()).andExpect(content().json("[]"));
+    }
+
+    @Test
+    void targetDetailIsTenantScoped() throws Exception {
+        Session owner = register("detail-owner@example.com", "Detail Owner");
+        String body = "{\"baseUrl\":\"https://203.0.113.14\",\"authorizationExpiresAt\":\"" + Instant.now().plusSeconds(86400) + "\"}";
+        MvcResult created = mockMvc.perform(post("/api/v1/targets").contentType(MediaType.APPLICATION_JSON).content(body)
+                .cookie(owner.session(), owner.csrf().cookie()).header("X-XSRF-TOKEN", owner.csrf().token())).andExpect(status().isOk()).andReturn();
+        String id = objectMapper.readTree(created.getResponse().getContentAsString()).get("id").asText();
+        mockMvc.perform(get("/api/v1/targets/" + id).cookie(owner.session()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.hostname").value("203.0.113.14"));
+
+        Session other = register("detail-other@example.com", "Detail Other");
+        mockMvc.perform(get("/api/v1/targets/" + id).cookie(other.session()))
+            .andExpect(status().isForbidden()).andExpect(jsonPath("$.errorCode").value("TARGET_ACCESS_DENIED"));
+    }
+
+    @Test
+    void targetCanBeDisabledWithoutDeletingItsScope() throws Exception {
+        Session owner = register("disable-owner@example.com", "Disable Owner");
+        String body = "{\"baseUrl\":\"https://203.0.113.15\",\"authorizationExpiresAt\":\"" + Instant.now().plusSeconds(86400) + "\",\"allowedPaths\":[\"/api\"]}";
+        MvcResult created = mockMvc.perform(post("/api/v1/targets").contentType(MediaType.APPLICATION_JSON).content(body)
+                .cookie(owner.session(), owner.csrf().cookie()).header("X-XSRF-TOKEN", owner.csrf().token())).andExpect(status().isOk()).andReturn();
+        String id = objectMapper.readTree(created.getResponse().getContentAsString()).get("id").asText();
+        Csrf csrf = csrf();
+        mockMvc.perform(post("/api/v1/targets/" + id + "/disable")
+                .cookie(owner.session(), csrf.cookie()).header("X-XSRF-TOKEN", csrf.token()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("DISABLED"))
+            .andExpect(jsonPath("$.scopes.length()").value(1));
     }
 
     private Session register(String email, String name) throws Exception {

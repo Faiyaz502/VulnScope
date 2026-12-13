@@ -3,6 +3,7 @@ package com.example.VulnScope.target;
 import java.time.Instant;
 import java.util.*;
 import jakarta.validation.constraints.*;
+import com.example.VulnScope.target.entity.TargetStatus;
 
 public final class TargetDtos {
     private TargetDtos() { }

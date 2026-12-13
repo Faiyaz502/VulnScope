@@ -1,7 +1,7 @@
 package com.example.VulnScope.config;
 
-import com.example.VulnScope.identity.AuthService;
-import com.example.VulnScope.identity.SessionAuthenticationFilter;
+import com.example.VulnScope.identity.service.AuthService;
+import com.example.VulnScope.identity.security.SessionAuthenticationFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -40,7 +40,7 @@ public class SecurityConfig {
                 .frameOptions(frame -> frame.deny())
                 .httpStrictTransportSecurity(hsts -> hsts.includeSubDomains(true).preload(false).maxAgeInSeconds(31536000)))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**", "/api/v1/auth/csrf").permitAll()
+                .requestMatchers(HttpMethod.GET, "/", "/index.html", "/actuator/health", "/actuator/health/**", "/api/v1/auth/csrf").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/password-reset/request", "/api/v1/auth/password-reset/confirm").permitAll()
                 .anyRequest().authenticated())
             .addFilterBefore(new SessionAuthenticationFilter(authService), UsernamePasswordAuthenticationFilter.class);
