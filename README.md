@@ -48,6 +48,9 @@ The application reads configuration from environment variables. Defaults are sho
 | `DB_PASSWORD` | — | Database password |
 | `SERVER_PORT` | `8080` | HTTP port |
 | `COOKIE_SECURE` | `false` | Set to `true` when serving over HTTPS |
+| `VULNSCOPE_RESILIENCE_TESTS_ENABLED` | `false` | Enables the capped staging rate-limit signal check |
+
+The staging-resilience check uses the selected, organization-owned target URL after its authorization has been verified and has not expired. It sends at most four sequential GET requests, with no retries or parallel requests. The server-wide `VULNSCOPE_RESILIENCE_TESTS_ENABLED` switch remains off by default; enable it only on an isolated staging service. This is a small rate-limit signal check, not a capacity or DoS test.
 
 Create a PostgreSQL database and user, for example:
 
@@ -118,6 +121,7 @@ All API routes are under `/api/v1`.
 | `POST` | `/api/v1/organizations/{organizationId}/scheduled-reports` | Authenticated organization member |
 | `GET` | `/api/v1/organizations/{organizationId}/scheduled-reports` | Authenticated organization member |
 | `GET` | `/api/v1/organizations/{organizationId}/scheduled-reports/deliveries` | Authenticated organization member |
+| `GET` | `/api/v1/organizations/{organizationId}/scheduled-reports/deliveries/{deliveryId}` | Authenticated organization member; downloads the stored CSV, JSON, or PDF report |
 | `POST` | `/api/v1/crawl-runs/{runId}/artifacts` | Authenticated; multipart screenshot or browser trace upload |
 | `GET` | `/api/v1/crawl-runs/{runId}/artifacts` | Authenticated; artifact metadata |
 | `GET` | `/api/v1/crawl-runs/{runId}/artifacts/{artifactId}` | Authenticated; artifact download |
